@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- Quiet Source: a magnifying glass with a keyhole (private research) -->
+  <rect x="8" y="8" width="240" height="240" rx="52" fill="#1d2025"/>
+  <rect x="8" y="8" width="240" height="240" rx="52" fill="none" stroke="#2e333a" stroke-width="4"/>
+  <line x1="150" y1="150" x2="206" y2="206" stroke="#7fb3a3" stroke-width="26" stroke-linecap="round"/>
+  <circle cx="112" cy="112" r="64" fill="#16181c" stroke="#7fb3a3" stroke-width="18"/>
+  <circle cx="112" cy="100" r="15" fill="#d6d9de"/>
+  <path d="M103 108 L121 108 L126 140 L98 140 Z" fill="#d6d9de"/>
+</svg>

@@ -1,0 +1,966 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<!-- Nothing may load from anywhere: no network, no remote fonts, images or scripts. -->
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quiet Source</title>
+<style>
+:root, [data-theme="dark"] {
+  --bg: #16181c; --panel: #1d2025; --panel-2: #23272d; --line: #2e333a;
+  --text: #d6d9de; --muted: #9aa1ab; --faint: #6f7680;
+  --accent: #7fb3a3; --accent-ink: #10201b; --accent-soft: #24332f;
+  --warn: #d9b26a; --warn-soft: #362e1f; --bad: #e08a80; --bad-soft: #3a2422;
+  --good: #8cc49a; --link: #9cc3e6; --sel: #3b6f9e; --sel-text: #ffffff;
+  --shadow: 0 1px 2px rgba(0,0,0,.4);
+  color-scheme: dark;
+}
+[data-theme="light"] {
+  --bg: #f4f2ed; --panel: #fbfaf7; --panel-2: #efece6; --line: #dcd8cf;
+  --text: #24272b; --muted: #5e636b; --faint: #8a8f96;
+  --accent: #2f6f5e; --accent-ink: #ffffff; --accent-soft: #dfece7;
+  --warn: #8a5a00; --warn-soft: #f6ead2; --bad: #a33a2f; --bad-soft: #f6dedb;
+  --good: #2f7a42; --link: #1f5f99; --sel: #b6d4f2; --sel-text: #10151b;
+  --shadow: 0 1px 2px rgba(0,0,0,.08);
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--bg); color: var(--text);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Ubuntu, Cantarell, "Noto Sans", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+::selection { background: var(--sel); color: var(--sel-text); }
+.report, .report *, .log, .lead, #evidence, .list, .kv { -webkit-user-select: text; user-select: text; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button {
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: 7px;
+  padding: 7px 13px; cursor: pointer; white-space: nowrap;
+}
+.brand { white-space: nowrap; }
+button:hover { border-color: var(--faint); }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+button.danger { color: var(--bad); }
+button.ghost { background: transparent; border-color: transparent; }
+button:disabled { opacity: .5; cursor: default; }
+input, select, textarea {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 7px; padding: 8px 10px; width: 100%;
+}
+input:focus, select:focus, textarea:focus, button:focus-visible, [tabindex]:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 1px;
+}
+label { display: block; font-weight: 600; margin-bottom: 6px; }
+.hint { color: var(--muted); font-size: 13px; margin-top: 5px; }
+.hidden { display: none !important; }
+
+/* ---------- unlock ---------- */
+#unlock { height: 100%; display: grid; place-items: center; padding: 16px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 28px; width: min(420px, 100%); box-shadow: var(--shadow); }
+.card h1 { margin: 0 0 6px; font-size: 22px; }
+.card p { color: var(--muted); margin: 0 0 18px; }
+.card .row { margin-bottom: 14px; }
+.error { color: var(--bad); min-height: 1.4em; font-size: 14px; }
+
+/* ---------- shell ---------- */
+#app { height: 100%; display: grid; grid-template-rows: auto 1fr; }
+header {
+  display: flex; align-items: center; gap: 10px; padding: 8px 14px;
+  border-bottom: 1px solid var(--line); background: var(--panel);
+}
+.brand { font-weight: 700; letter-spacing: .2px; margin-right: 8px; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { white-space: nowrap; font-size: 12.5px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+.chip .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; background: var(--faint); vertical-align: 1px; }
+.chip.ok .dot { background: var(--good); } .chip.bad .dot { background: var(--bad); }
+.spacer { flex: 1; }
+.main { display: grid; grid-template-columns: 290px 1fr; min-height: 0; }
+aside { border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; background: var(--panel); }
+aside .top { padding: 12px; display: grid; gap: 8px; }
+#runs { overflow: auto; padding: 0 6px 12px; }
+.run { padding: 9px 10px; border-radius: 8px; cursor: pointer; }
+.run:hover { background: var(--panel-2); }
+.run.active { background: var(--accent-soft); }
+.run .q { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.run .meta { color: var(--faint); font-size: 12.5px; margin-top: 2px; }
+.empty { color: var(--faint); padding: 10px; font-size: 14px; }
+section.view { overflow: auto; min-height: 0; }
+.wrap { max-width: 860px; margin: 0 auto; padding: 26px 28px 60px; }
+h2 { margin: 0 0 18px; font-size: 21px; }
+
+/* ---------- form ---------- */
+.field { margin-bottom: 20px; }
+.seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { flex: 1; border: 0; border-radius: 0; background: var(--panel); padding: 10px; text-align: left; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button.on { background: var(--accent-soft); box-shadow: inset 0 -2px 0 var(--accent); }
+.seg b { display: block; } .seg small { color: var(--muted); }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+textarea#question { min-height: 84px; resize: vertical; font-size: 16px; }
+textarea#terms { min-height: 76px; font-family: ui-monospace, "DejaVu Sans Mono", monospace; font-size: 14px; }
+.syntax { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-top: 8px; font-size: 13.5px; }
+.syntax code { cursor: pointer; }
+code { font-family: ui-monospace, "DejaVu Sans Mono", monospace; background: var(--panel-2); padding: 1px 5px; border-radius: 4px; font-size: .92em; }
+.notice { border-radius: 8px; padding: 10px 12px; font-size: 14px; margin-top: 8px; }
+.notice.warn { background: var(--warn-soft); color: var(--warn); }
+.notice.bad { background: var(--bad-soft); color: var(--bad); }
+details summary { cursor: pointer; color: var(--muted); }
+.actions { display: flex; gap: 10px; align-items: center; margin-top: 8px; }
+
+/* ---------- job ---------- */
+.log { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; max-height: 60vh; overflow: auto; font-size: 14px; }
+.log div { padding: 3px 0; border-bottom: 1px dashed var(--line); }
+.log div:last-child { border-bottom: 0; }
+.elapsed { color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* ---------- report ---------- */
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 18px; }
+.tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--muted); padding: 8px 12px; }
+.tabs button.on { color: var(--text); border-bottom-color: var(--accent); }
+.report { font-size: var(--text-size, 17px); line-height: 1.68; max-width: 72ch; }
+.report h1 { font-size: 1.55em; line-height: 1.25; margin: 0 0 .6em; }
+.report h2 { font-size: 1.25em; margin: 1.6em 0 .5em; }
+.report h3 { font-size: 1.08em; margin: 1.3em 0 .4em; }
+.report table { border-collapse: collapse; font-size: .9em; margin: 1em 0; display: block; overflow-x: auto; }
+.report th, .report td { border: 1px solid var(--line); padding: 6px 9px; text-align: left; }
+.report blockquote { margin: 1em 0; padding: .2em 1em; border-left: 3px solid var(--line); color: var(--muted); }
+.report hr { border: 0; border-top: 1px solid var(--line); margin: 2em 0; }
+.ext-link { color: var(--link); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; cursor: copy; }
+.kv { display: grid; grid-template-columns: 180px 1fr; gap: 6px 14px; font-size: 14px; }
+.kv div:nth-child(odd) { color: var(--muted); }
+.list { font-size: 14px; } .list li { margin-bottom: 8px; word-break: break-word; }
+.tag { font-size: 12px; border-radius: 4px; padding: 1px 6px; margin-right: 6px; }
+.tag.ok { background: var(--accent-soft); color: var(--accent); }
+.tag.bad { background: var(--bad-soft); color: var(--bad); }
+.toolbar { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+#ctxmenu { position: fixed; z-index: 50; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px; box-shadow: 0 6px 20px rgba(0,0,0,.35); display: grid; min-width: 150px; }
+#ctxmenu button { border: 0; background: transparent; text-align: left; padding: 7px 10px; border-radius: 5px; }
+#ctxmenu button:hover { background: var(--panel-2); }
+#toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 9px 16px; border-radius: 8px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+#toast.show { opacity: 1; }
+/* ---------- evidence ---------- */
+:root, [data-theme="dark"] { --ok-line: #5f9f7a; --part-line: #c9a052; --bad-line: #d07a70; --contra-bg: rgba(224,138,128,.16); }
+[data-theme="light"] { --ok-line: #3f8a5a; --part-line: #a87512; --bad-line: #b4483c; --contra-bg: rgba(180,72,60,.12); }
+.summary { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; font-size: 13.5px; }
+.pill { border-radius: 999px; padding: 3px 10px; border: 1px solid var(--line); }
+.pill i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; vertical-align: 0; }
+.i-supported { background: var(--ok-line); } .i-partial { background: var(--part-line); }
+.i-unsupported { background: var(--bad-line); } .i-contradicted { background: var(--bad); outline: 2px solid var(--contra-bg); }
+.summary select { width: auto; padding: 4px 8px; font-size: 13px; margin-left: auto; }
+.claim { cursor: pointer; border-radius: 2px; }
+.hl .claim.st-supported { text-decoration: underline 2px var(--ok-line); text-underline-offset: 4px; }
+.hl .claim.st-partial { text-decoration: underline 2px var(--part-line); text-underline-offset: 4px; }
+.hl .claim.st-unsupported { text-decoration: underline 2px dotted var(--bad-line); text-underline-offset: 4px; }
+.hl .claim.st-contradicted { background: var(--contra-bg); text-decoration: underline 2px var(--bad); text-underline-offset: 4px; }
+.hl.problems .claim.st-supported { text-decoration: none; }
+.hl .claim.st-filler { text-decoration: underline 1px dotted var(--faint); text-underline-offset: 4px; color: var(--muted); }
+.report del { color: var(--bad); text-decoration-thickness: 2px; }
+.cite-warn { font-size: .78em; font-weight: 600; color: var(--bad); background: var(--bad-soft); border-radius: 4px; padding: 1px 6px; white-space: nowrap; }
+.cite-note { font-size: .78em; color: var(--warn); background: var(--warn-soft); border-radius: 4px; padding: 1px 6px; white-space: nowrap; }
+.claim.sel { outline: 2px solid var(--accent); outline-offset: 2px; }
+.runlayout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 26px; align-items: start; }
+.runlayout.nopanel { grid-template-columns: minmax(0, 1fr); }
+#evidence { position: sticky; top: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; font-size: 14px; max-height: calc(100vh - 140px); overflow: auto; }
+#evidence h3 { margin: 0 0 8px; font-size: 15px; }
+#evidence blockquote { margin: 10px 0; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--panel-2); border-radius: 0 6px 6px 0; }
+.badge { display: inline-block; font-size: 12px; font-weight: 600; border-radius: 4px; padding: 2px 7px; }
+.b-supported, .b-corroborated { background: var(--accent-soft); color: var(--good); }
+.b-partial { background: var(--warn-soft); color: var(--warn); }
+.b-unsupported, .b-not_checked, .b-unverified { background: var(--panel-2); color: var(--muted); }
+.b-contradicted { background: var(--bad-soft); color: var(--bad); }
+.b-type { background: var(--panel-2); color: var(--muted); font-weight: 500; }
+.lead { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; background: var(--panel); }
+.lead .claimtext { font-weight: 600; margin: 6px 0; }
+.lead blockquote { margin: 6px 0; color: var(--muted); border-left: 3px solid var(--line); padding-left: 10px; }
+.trail li { margin-bottom: 6px; } .trail .t { color: var(--faint); font-variant-numeric: tabular-nums; display: inline-block; min-width: 56px; }
+.checks { display: grid; gap: 8px; }
+.checks label { font-weight: 400; display: flex; gap: 9px; align-items: flex-start; margin: 0; }
+.checks input { width: auto; margin-top: 4px; }
+.checks .sub { margin-left: 26px; }
+#settings { position: absolute; right: 16px; top: 58px; z-index: 50; width: 340px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; box-shadow: 0 8px 30px rgba(0,0,0,.35); }
+#settings h3 { margin: 0 0 10px; font-size: 15px; }
+#settings select { width: 100%; margin-top: 6px; }
+.checks label.off { opacity: .5; }
+#clarify-box { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin-bottom: 18px; background: var(--panel); }
+#clarify-box h3 { margin: 0 0 6px; font-size: 15px; }
+#clarify-box .group { margin-top: 14px; }
+#clarify-box .row { display: flex; gap: 9px; align-items: center; margin: 6px 0; }
+#clarify-box .row input[type=text] { flex: 1; }
+#clarify-box .row input[type=checkbox] { width: auto; }
+.opts { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.opts button { padding: 4px 10px; font-size: 13px; }
+.opts button.on { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+.b-high { background: var(--accent-soft); color: var(--good); }
+.b-medium { background: var(--warn-soft); color: var(--warn); }
+.b-low, .b-disputed { background: var(--bad-soft); color: var(--bad); }
+.b-flag { background: var(--warn-soft); color: var(--warn); font-weight: 500; }
+.corro { margin: 8px 0; padding-left: 10px; border-left: 3px solid var(--line); }
+.corro.dup { opacity: .7; }
+@media (max-width: 1100px) { .runlayout { grid-template-columns: 1fr; } #evidence { position: static; max-height: none; } }
+@media (max-width: 760px) {
+  .main { grid-template-columns: 1fr; } aside { display: none; }
+  .grid2 { grid-template-columns: 1fr; } .wrap { padding: 18px 16px 40px; }
+  .seg { flex-direction: column; } .seg button + button { border-left: 0; border-top: 1px solid var(--line); }
+}
+</style>
+</head>
+<body>
+
+<!-- ======================= unlock ======================= -->
+<div id="unlock" class="hidden">
+  <div class="card">
+    <h1 id="unlock-title">Unlock your research</h1>
+    <p id="unlock-text">Enter your vault passphrase.</p>
+    <div class="row"><input type="password" id="pass1" placeholder="Passphrase" autocomplete="off"></div>
+    <div class="row hidden" id="pass2-row"><input type="password" id="pass2" placeholder="Repeat passphrase" autocomplete="off"></div>
+    <div class="error" id="unlock-error"></div>
+    <button class="primary" id="unlock-btn" style="width:100%">Unlock</button>
+  </div>
+</div>
+
+<!-- ======================= app ======================= -->
+<div id="app" class="hidden">
+  <header>
+    <span class="brand">Quiet Source</span>
+    <div class="chips">
+      <span class="chip" id="chip-tor"><span class="dot"></span>Tor</span>
+      <span class="chip" id="chip-ollama"><span class="dot"></span>Local AI</span>
+      <span class="chip ok"><span class="dot"></span>Vault unlocked</span>
+    </div>
+    <span class="spacer"></span>
+    <button class="ghost" id="smaller" title="Smaller report text" aria-label="Smaller text">A−</button>
+    <button class="ghost" id="bigger" title="Larger report text" aria-label="Larger text">A+</button>
+    <button id="theme" title="Switch light / dark"></button>
+    <button id="settings-btn" title="Settings">Settings</button>
+    <button id="lock" title="Lock the vault and hide everything">Lock</button>
+  </header>
+  <div id="settings" class="hidden" role="dialog" aria-label="Settings">
+    <h3>Settings</h3>
+    <label for="autolock">Lock automatically after</label>
+    <select id="autolock">
+      <option value="5">5 minutes without activity</option>
+      <option value="10">10 minutes without activity</option>
+      <option value="15">15 minutes without activity</option>
+      <option value="30">30 minutes without activity</option>
+      <option value="60">1 hour without activity</option>
+      <option value="120">2 hours without activity</option>
+      <option value="0">Never (not recommended)</option>
+    </select>
+    <p class="hint">Locking removes the key from memory and hides your research. Research that's already running keeps going and is saved.</p>
+    <div class="actions"><button id="settings-close">Done</button></div>
+  </div>
+  <div class="main">
+    <aside>
+      <div class="top">
+        <button class="primary" id="new-btn">New research</button>
+        <input id="filter" placeholder="Filter saved research">
+      </div>
+      <div id="runs"></div>
+    </aside>
+
+    <!-- new research -->
+    <section class="view" id="view-new">
+      <div class="wrap">
+        <h2>New research</h2>
+        <div class="field">
+          <label for="question">What do you want to find out?</label>
+          <textarea id="question" placeholder="e.g. What is known about the contracts awarded to the new water treatment plant?"></textarea>
+        </div>
+        <div class="field">
+          <label>How thorough?</label>
+          <div class="seg" id="depth"></div>
+        </div>
+        <div class="grid2">
+          <div class="field">
+            <label for="search">Sources</label>
+            <select id="search">
+              <option value="web">Web + academic</option>
+              <option value="academic">Academic papers only</option>
+              <option value="off">My documents only (no internet)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="dates">Time period</label>
+            <select id="dates">
+              <option value="">Any time</option>
+              <option value="7d">Past week</option>
+              <option value="1m">Past month</option>
+              <option value="6m">Past 6 months</option>
+              <option value="1y">Past year</option>
+              <option value="custom">Custom range…</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid2 hidden" id="custom-dates">
+          <div class="field"><label for="date-from">From</label><input id="date-from" placeholder="2023, 2023-06 or 2023-06-15"></div>
+          <div class="field"><label for="date-to">To</label><input id="date-to" placeholder="leave empty for today"></div>
+        </div>
+        <div class="hint" id="dates-hint" style="margin:-12px 0 18px" hidden>Exact for academic sources; approximate for web search.</div>
+
+        <div class="field">
+          <label for="terms">Your own search terms <span class="hint" style="font-weight:400">(optional, one per line)</span></label>
+          <textarea id="terms" spellcheck="false" placeholder='"water treatment plant" contract&#10;site:gov.uk microplastics -bottled'></textarea>
+          <div class="hint"><span class="ext-link" id="syntax-toggle" tabindex="0" role="button" style="cursor:pointer">Search syntax help</span> · searched exactly as you type them, alongside the AI's own searches.</div>
+          <div class="syntax hidden" id="syntax"></div>
+        </div>
+
+        <div class="field">
+          <label>Your documents <span class="hint" style="font-weight:400">(optional)</span></label>
+          <div class="actions" style="margin:0">
+            <button id="docs-btn">Choose folder…</button>
+            <span class="hint" id="docs-path" style="margin:0">None selected</span>
+            <button class="ghost hidden" id="docs-clear">Clear</button>
+          </div>
+        </div>
+
+        <div class="field checks">
+          <label><input type="checkbox" id="opt-check" checked> <span>Check every claim against the sources <span class="hint">(adds a few minutes; recommended)</span></span></label>
+          <label class="sub" id="opt-corro-label"><input type="checkbox" id="opt-corro"> <span>Count independent sources for each claim and rate confidence <span class="hint">(single-source vs corroborated; adds a few more minutes)</span></span></label>
+          <label><input type="checkbox" id="opt-pdfs"> <span>Read PDF files from the web <span class="hint">(off for safety: see the warning when you turn it on)</span></span></label>
+          <label><input type="checkbox" id="opt-clarify"> <span>Clarify the question first <span class="hint">(the local AI suggests what names refer to, a sharper question and search terms, for you to confirm)</span></span></label>
+          <label><input type="checkbox" id="opt-leads"> <span>Look for leads on public forums <span class="hint">(unverified; on by default for Deep)</span></span></label>
+        </div>
+
+        <details class="field">
+          <summary>Privacy and model</summary>
+          <div class="grid2" style="margin-top:12px">
+            <div>
+              <label for="level">Privacy level</label>
+              <select id="level">
+                <option value="maximum">Maximum: Tor + sandbox (recommended)</option>
+                <option value="balanced">Balanced: your VPN, no Tor</option>
+              </select>
+            </div>
+            <div>
+              <label for="model">AI model (runs on this computer)</label>
+              <select id="model"></select>
+            </div>
+          </div>
+          <div class="notice warn hidden" id="level-warn">Balanced sends web traffic directly from this computer. Websites you research see your VPN's IP address, so make sure the VPN and its kill switch are on.</div>
+        </details>
+
+        <div id="clarify-box" class="hidden"></div>
+        <div class="notice bad hidden" id="start-error"></div>
+        <div class="actions"><button class="primary" id="start">Start research</button></div>
+      </div>
+    </section>
+
+    <!-- running -->
+    <section class="view hidden" id="view-job">
+      <div class="wrap">
+        <h2 id="job-title">Researching…</h2>
+        <p class="elapsed" id="job-elapsed"></p>
+        <div class="log" id="job-log"></div>
+        <div class="notice bad hidden" id="job-error"></div>
+        <div class="actions"><button class="danger" id="cancel">Cancel</button></div>
+      </div>
+    </section>
+
+    <!-- report -->
+    <section class="view hidden" id="view-run">
+      <div class="wrap">
+        <div class="toolbar">
+          <button id="export">Export…</button>
+          <button class="danger" id="delete">Delete</button>
+        </div>
+        <div class="tabs" id="tabs">
+          <button data-tab="report" class="on">Report</button>
+          <button data-tab="leads">Leads</button>
+          <button data-tab="sources">Sources</button>
+          <button data-tab="access">Access notes</button>
+          <button data-tab="trail">Trail</button>
+          <button data-tab="details">Run details</button>
+        </div>
+        <div id="tab-report">
+          <div class="summary" id="claim-summary"></div>
+          <div class="runlayout nopanel" id="runlayout">
+            <div class="report hl" id="report-body"></div>
+            <aside id="evidence" class="hidden" aria-live="polite"></aside>
+          </div>
+        </div>
+        <div id="tab-leads" class="hidden"></div>
+        <div id="tab-trail" class="hidden"></div>
+        <div id="tab-sources" class="hidden"></div>
+        <div id="tab-access" class="hidden"></div>
+        <div id="tab-details" class="hidden"></div>
+      </div>
+    </section>
+  </div>
+</div>
+<div id="toast" role="status"></div>
+<div id="ctxmenu" class="hidden" role="menu">
+  <button role="menuitem" id="ctx-copy">Copy</button>
+  <button role="menuitem" id="ctx-quote">Copy as quote</button>
+</div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+let api, prefs = {theme: "dark", text_size: 17}, status = {}, depth = "standard";
+let runData = null, leadsTouched = false, showAllLeads = false;
+let currentRun = null, job = null, jobNext = 0, pollTimer = null, docsPath = null, allRuns = [];
+
+function el(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") e.className = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v);
+  }
+  for (const k of kids) e.append(k instanceof Node ? k : document.createTextNode(String(k)));
+  return e;
+}
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 2600); }
+function show(id) { for (const v of ["view-new", "view-job", "view-run"]) $(v).classList.toggle("hidden", v !== id); }
+function fmtDate(iso) { if (!iso) return ""; const d = new Date(iso); return d.toLocaleString(undefined, {dateStyle: "medium", timeStyle: "short"}); }
+
+// ---------- theme & text size ----------
+function applyPrefs() {
+  document.documentElement.dataset.theme = prefs.theme;
+  $("theme").textContent = prefs.theme === "dark" ? "Light mode" : "Dark mode";
+  document.documentElement.style.setProperty("--text-size", prefs.text_size + "px");
+}
+async function savePrefs() { prefs = await api.set_prefs(prefs); applyPrefs(); }
+$("theme").onclick = () => { prefs.theme = prefs.theme === "dark" ? "light" : "dark"; savePrefs(); };
+$("bigger").onclick = () => { prefs.text_size = Math.min(24, prefs.text_size + 1); savePrefs(); };
+$("smaller").onclick = () => { prefs.text_size = Math.max(13, prefs.text_size - 1); savePrefs(); };
+
+// ---------- copying links (never opened inside the app) ----------
+function copyText(text) {
+  const ta = el("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+  document.body.append(ta); ta.select(); let ok = false;
+  try { ok = document.execCommand("copy"); } catch (e) {}
+  ta.remove(); return ok;
+}
+// Right-click: our own minimal menu (WebKit's has "Open Link", which would bypass Tor).
+let ctxText = "";
+document.addEventListener("contextmenu", (e) => {
+  e.preventDefault();
+  ctxText = (window.getSelection()?.toString() || "").trim();
+  const m = $("ctxmenu");
+  if (!ctxText) { m.classList.add("hidden"); return; }
+  m.classList.remove("hidden");
+  m.style.left = Math.min(e.clientX, innerWidth - 170) + "px";
+  m.style.top = Math.min(e.clientY, innerHeight - 90) + "px";
+});
+document.addEventListener("mousedown", (e) => { if (!e.target.closest("#ctxmenu")) $("ctxmenu").classList.add("hidden"); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("ctxmenu").classList.add("hidden"); });
+$("ctx-copy").onclick = () => { toast(copyText(ctxText) ? "Copied." : "Couldn't copy."); $("ctxmenu").classList.add("hidden"); };
+$("ctx-quote").onclick = () => {
+  const src = currentRun && runData ? ` (${runData.manifest?.question ? "Quiet Source: " + runData.manifest.question : "Quiet Source"})` : "";
+  toast(copyText(`“${ctxText}”${src}`) ? "Copied as a quote." : "Couldn't copy.");
+  $("ctxmenu").classList.add("hidden");
+};
+const selecting = () => (window.getSelection()?.toString() || "").trim().length > 0;
+document.addEventListener("click", (e) => {
+  const a = e.target.closest("a"); if (a) e.preventDefault();  // no navigation, ever
+  if (selecting()) return;  // finishing a text selection isn't a click on a link
+  const link = e.target.closest(".ext-link[data-href]");
+  if (link) toast(copyText(link.dataset.href) ? "Link copied. Open it in Tor Browser." : link.dataset.href);
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && e.target.matches?.(".ext-link[data-href]")) e.target.click();
+});
+
+// ---------- unlock ----------
+async function showUnlock() {
+  status = await api.status();
+  const creating = !status.vault_exists;
+  $("unlock-title").textContent = creating ? "Create your vault" : "Unlock your research";
+  $("unlock-text").textContent = creating
+    ? "Everything you research is stored encrypted. Choose a passphrase of at least 10 characters. If you forget it, your saved research can't be recovered."
+    : "Enter your vault passphrase.";
+  $("pass2-row").classList.toggle("hidden", !creating);
+  if (status.amnesic_warning) $("unlock-text").textContent += " ⚠ " + status.amnesic_warning;
+  $("unlock-btn").textContent = creating ? "Create vault" : "Unlock";
+  $("pass1").value = ""; $("pass2").value = ""; $("unlock-error").textContent = "";
+  $("app").classList.add("hidden"); $("unlock").classList.remove("hidden"); $("pass1").focus();
+}
+async function doUnlock() {
+  const p1 = $("pass1").value, creating = !status.vault_exists;
+  if (!p1) { $("unlock-error").textContent = "Enter your passphrase."; $("pass1").focus(); return; }
+  if (creating && p1 !== $("pass2").value) { $("unlock-error").textContent = "Passphrases don't match."; return; }
+  $("unlock-btn").disabled = true; $("unlock-error").textContent = creating ? "Creating…" : "Unlocking…";
+  const r = creating ? await api.create_vault(p1) : await api.unlock(p1);
+  $("unlock-btn").disabled = false;
+  if (!r.ok) { $("unlock-error").textContent = r.error; return; }
+  $("pass1").value = ""; $("pass2").value = "";
+  $("unlock").classList.add("hidden"); $("app").classList.remove("hidden");
+  await refreshStatus(); await refreshRuns(); newResearch();
+}
+$("unlock-btn").onclick = doUnlock;
+for (const id of ["pass1", "pass2"]) $(id).addEventListener("keydown", (e) => { if (e.key === "Enter") doUnlock(); });
+// Clear everything on screen, then show the unlock screen.
+async function lockUI(reason) {
+  currentRun = null; runData = null; allRuns = [];
+  $("report-body").innerHTML = ""; $("evidence").replaceChildren(); $("runs").replaceChildren();
+  for (const t of ["leads", "sources", "trail", "access", "details"]) $("tab-" + t).replaceChildren();
+  $("claim-summary").replaceChildren(); $("settings").classList.add("hidden");
+  if (typeof resetClarify === "function") resetClarify();
+  await showUnlock();
+  if (reason) $("unlock-text").textContent = reason + " Enter your passphrase to continue.";
+}
+$("lock").onclick = async () => { await api.lock(); lockUI(); };
+
+// ---------- auto-lock ----------
+// The Python side does the locking; the window reports real use and notices
+// when it has happened.
+let lastTouch = 0, lastPointer = "";
+for (const ev of ["mousemove", "mousedown", "keydown", "wheel", "touchstart"])
+  document.addEventListener(ev, (e) => {
+    // WebKit fires mousemove when the page changes under a pointer that hasn't
+    // moved (e.g. the research log scrolling). Only real movement counts.
+    if (e.type === "mousemove") {
+      const at = `${e.screenX},${e.screenY}`;
+      if (at === lastPointer) return;
+      lastPointer = at;
+    }
+    const now = Date.now();
+    if (now - lastTouch > 15000 && !$("app").classList.contains("hidden")) { lastTouch = now; api.touch(); }
+  }, {passive: true});
+setInterval(async () => {
+  if ($("app").classList.contains("hidden")) return;
+  const s = await api.lock_state();
+  if (!s.unlocked) lockUI(s.reason);
+}, 5000);
+
+// ---------- settings ----------
+$("settings-btn").onclick = () => { $("autolock").value = String(prefs.autolock_minutes ?? 15); $("settings").classList.toggle("hidden"); };
+$("settings-close").onclick = () => $("settings").classList.add("hidden");
+$("autolock").onchange = () => { prefs.autolock_minutes = Number($("autolock").value); savePrefs(); toast("Saved."); };
+
+// ---------- status ----------
+async function refreshStatus() {
+  status = await api.status();
+  $("chip-tor").className = "chip " + (status.tor ? "ok" : "bad");
+  $("chip-tor").title = status.tor ? "Tor is running" : "Tor isn't running: Maximum privacy won't start";
+  $("chip-ollama").className = "chip " + (status.ollama ? "ok" : "bad");
+  $("chip-ollama").title = status.ollama ? "Ollama is running" : "Ollama isn't running";
+  const sel = $("model"), keep = sel.value; sel.replaceChildren();
+  for (const m of status.models) sel.append(el("option", {value: m}, m));
+  if (!status.models.length) sel.append(el("option", {value: ""}, "No models found"));
+  if (keep) sel.value = keep; else if (status.models.includes("qwen3:8b")) sel.value = "qwen3:8b";
+  const seg = $("depth"); seg.replaceChildren();
+  const times = {quick: "about 3–5 min", standard: "about 5–15 min", deep: "20–45 min or more"};
+  for (const [name, desc] of Object.entries(status.depths)) {
+    const b = el("button", {type: "button", title: desc, class: name === depth ? "on" : ""},
+      el("b", {}, name[0].toUpperCase() + name.slice(1)), el("small", {}, times[name] || ""));
+    b.onclick = () => { depth = name; for (const x of seg.children) x.classList.toggle("on", x === b);
+      if (!leadsTouched) $("opt-leads").checked = name === "deep"; };
+    seg.append(b);
+  }
+  const syn = $("syntax"); syn.replaceChildren();
+  for (const line of status.syntax_help.split("\n")) {
+    const m = line.trim().match(/^(\S+(?: \S+)*?)\s{2,}(.*)$/);
+    if (!m) continue;
+    const c = el("code", {title: "Click to add"}, m[1]);
+    c.onclick = () => { const t = $("terms"); t.value += (t.value && !t.value.endsWith("\n") ? "\n" : "") + m[1]; t.focus(); };
+    syn.append(el("div", {}, c, " ", m[2]));
+  }
+}
+setInterval(() => { if (!$("app").classList.contains("hidden")) refreshStatus(); }, 15000);
+
+// ---------- saved runs ----------
+async function refreshRuns() { allRuns = await api.list_runs(); drawRuns(); }
+function drawRuns() {
+  const f = $("filter").value.toLowerCase(), box = $("runs"); box.replaceChildren();
+  const runs = allRuns.filter((r) => r.question.toLowerCase().includes(f));
+  if (!runs.length) box.append(el("div", {class: "empty"}, allRuns.length ? "No matches." : "Your saved research will appear here."));
+  for (const r of runs) {
+    const d = el("div", {class: "run" + (r.id === currentRun ? " active" : ""), tabindex: "0"},
+      el("div", {class: "q"}, r.question), el("div", {class: "meta"}, fmtDate(r.started) + (r.depth ? " · " + r.depth : "")));
+    d.onclick = () => openRun(r.id);
+    d.onkeydown = (e) => { if (e.key === "Enter") openRun(r.id); };
+    box.append(d);
+  }
+}
+$("filter").oninput = drawRuns;
+
+// ---------- new research form ----------
+function newResearch() { currentRun = null; drawRuns(); show(job ? "view-job" : "view-new"); if (!job) $("question").focus(); }
+$("new-btn").onclick = newResearch;
+$("dates").onchange = () => {
+  $("custom-dates").classList.toggle("hidden", $("dates").value !== "custom");
+  $("dates-hint").hidden = !$("dates").value;
+};
+$("level").onchange = () => $("level-warn").classList.toggle("hidden", $("level").value === "maximum");
+$("opt-leads").onchange = () => { leadsTouched = true; };
+$("opt-check").onchange = () => {
+  $("opt-corro").disabled = !$("opt-check").checked;
+  $("opt-corro-label").classList.toggle("off", !$("opt-check").checked);
+};
+$("opt-clarify").onchange = () => { resetClarify(); };
+$("opt-pdfs").onchange = () => {
+  if (!$("opt-pdfs").checked) return;
+  const ok = confirm("Read PDF files from the web?\n\n" +
+    "PDFs are read by a complex program (MuPDF). A PDF made on purpose to attack it could run code on this computer: it can't reach the internet from the sandbox, but it could read or change your files.\n\n" +
+    "Leave this off when researching anyone who might target you. Research papers and reports are often PDFs, so with it off some sources are skipped; they're listed under Access notes, and the app still tries a non-PDF copy.\n\n" +
+    "Your own documents are always read.");
+  if (!ok) $("opt-pdfs").checked = false;
+};
+$("question").addEventListener("input", () => { if (clarify && $("question").value.trim() !== clarify.asked) resetClarify(); });
+
+// ---------- clarify step (optional) ----------
+let clarify = null;  // {asked, s: suggestions, notes: Map, terms: Set}
+function resetClarify() { clarify = null; $("clarify-box").classList.add("hidden"); $("clarify-box").replaceChildren(); $("start").textContent = $("opt-clarify").checked ? "Clarify question" : "Start research"; }
+async function runClarify() {
+  const q = $("question").value.trim(), box = $("clarify-box");
+  box.replaceChildren(el("p", {class: "hint", style: "margin:0"}, "Asking the local AI to look at your question… (nothing is searched)"));
+  box.classList.remove("hidden"); $("start").disabled = true;
+  const r = await api.clarify({question: q, model: $("model").value});
+  $("start").disabled = false;
+  if (!r.ok) { box.replaceChildren(el("div", {class: "notice bad"}, r.error)); return; }
+  clarify = {asked: q, s: r, notes: new Map(), terms: new Set()};
+  drawClarify(); $("start").textContent = "Start research";
+}
+function drawClarify() {
+  const box = $("clarify-box"), s = clarify.s; box.replaceChildren();
+  box.append(el("h3", {}, "Before you start"),
+    el("p", {class: "hint", style: "margin:0"}, "Suggestions from the local AI's own knowledge, not a search: they can be wrong or out of date. Only what you tick or pick is used."));
+  // suggested question
+  if (s.refined_question && s.refined_question !== s.question) {
+    const g = el("div", {class: "group"}, el("b", {}, "A sharper question"), el("p", {style: "margin:4px 0"}, s.refined_question));
+    const b = el("button", {}, "Use this question");
+    b.onclick = () => { $("question").value = s.refined_question; clarify.asked = s.refined_question; b.disabled = true; b.textContent = "Using it"; };
+    g.append(b); box.append(g);
+  }
+  // entities
+  if (s.entities.length) {
+    const g = el("div", {class: "group"}, el("b", {}, "What the names refer to"),
+      el("div", {class: "hint", style: "margin:2px 0 4px"}, "Tick the ones that are right (edit them if needed). Ticked ones steer the research."));
+    s.entities.forEach((e, i) => {
+      const key = "e" + i, cb = el("input", {type: "checkbox"}), tx = el("input", {type: "text", value: `${e.term}: ${e.meaning}`});
+      const sync = () => { if (cb.checked && tx.value.trim()) clarify.notes.set(key, tx.value.trim()); else clarify.notes.delete(key); };
+      cb.onchange = sync; tx.oninput = sync;
+      g.append(el("div", {class: "row"}, cb, tx, e.sure ? "" : el("span", {class: "badge b-flag", title: "The model isn't sure about this one"}, "unsure")));
+    });
+    box.append(g);
+  }
+  // ambiguities
+  if (s.ambiguities.length) {
+    const g = el("div", {class: "group"}, el("b", {}, "Worth settling"));
+    s.ambiguities.forEach((a, i) => {
+      const key = "a" + i, opts = el("div", {class: "opts"});
+      for (const o of a.options) {
+        const b = el("button", {}, o);
+        b.onclick = () => {
+          const on = !b.classList.contains("on");
+          for (const x of opts.children) x.classList.remove("on");
+          if (on) { b.classList.add("on"); clarify.notes.set(key, `${a.issue}: ${o}`); } else clarify.notes.delete(key);
+        };
+        opts.append(b);
+      }
+      g.append(el("div", {}, a.issue), opts);
+    });
+    box.append(g);
+  }
+  // search terms
+  if (s.search_terms.length) {
+    const g = el("div", {class: "group"}, el("b", {}, "Suggested search terms"));
+    for (const t of s.search_terms) {
+      const cb = el("input", {type: "checkbox"});
+      cb.onchange = () => { if (cb.checked) clarify.terms.add(t); else clarify.terms.delete(t); };
+      g.append(el("label", {class: "row", style: "font-weight:400"}, cb, el("code", {}, t)));
+    }
+    box.append(g);
+  }
+  // own note
+  const own = el("input", {type: "text", placeholder: "Anything else you already know, e.g. “the company is registered in Ireland”"});
+  own.oninput = () => { if (own.value.trim()) clarify.notes.set("own", own.value.trim()); else clarify.notes.delete("own"); };
+  box.append(el("div", {class: "group"}, el("b", {}, "Your own note"), el("div", {class: "row"}, own)));
+}
+$("syntax-toggle").onclick = () => $("syntax").classList.toggle("hidden");
+$("syntax-toggle").onkeydown = (e) => { if (e.key === "Enter") $("syntax").classList.toggle("hidden"); };
+$("docs-btn").onclick = async () => {
+  const p = await api.pick_docs_folder();
+  if (p) { docsPath = p; $("docs-path").textContent = p; $("docs-clear").classList.remove("hidden"); }
+};
+$("docs-clear").onclick = () => { docsPath = null; $("docs-path").textContent = "None selected"; $("docs-clear").classList.add("hidden"); };
+
+$("start").onclick = async () => {
+  const err = $("start-error"); err.classList.add("hidden");
+  const dates = $("dates").value;
+  const params = {
+    question: $("question").value, depth, level: $("level").value, model: $("model").value,
+    search: $("search").value, docs: docsPath, // "web": the app picks private SearXNG if installed
+    check: $("opt-check").checked, leads: $("search").value === "off" ? false : $("opt-leads").checked,
+    corroborate: $("opt-check").checked && $("opt-corro").checked,
+    read_pdfs: $("opt-pdfs").checked,
+    notes: clarify ? [...clarify.notes.values()] : [],
+    terms: [...new Set([...$("terms").value.split("\n").map((s) => s.trim()).filter(Boolean), ...(clarify ? clarify.terms : [])])],
+    since: dates && dates !== "custom" ? dates : null,
+    date_from: dates === "custom" ? $("date-from").value.trim() : null,
+    date_to: dates === "custom" ? $("date-to").value.trim() : null,
+  };
+  if (params.search === "off" && !docsPath) { err.textContent = "Choose a documents folder, or pick another source."; err.classList.remove("hidden"); return; }
+  if (params.level === "maximum" && params.search !== "off" && !status.tor) {
+    err.textContent = "Tor isn't running, so Maximum privacy can't start. Start Tor (sudo systemctl start tor), or research your documents only.";
+    err.classList.remove("hidden"); return;
+  }
+  if ($("opt-clarify").checked && !clarify && params.question.trim()) { await runClarify(); return; }
+  $("start").disabled = true;
+  let r = await api.start_research(params);
+  if (!r.ok && r.memory_warning) {
+    if (confirm(r.memory_warning + "\n\nStart anyway?")) r = await api.start_research({...params, ignore_memory: true});
+    else { $("start").disabled = false; return; }
+  }
+  $("start").disabled = false;
+  if (!r.ok) { err.textContent = r.error; err.classList.remove("hidden"); return; }
+  job = r.job; jobNext = 0; resetClarify();
+  $("job-title").textContent = params.question.trim();
+  $("job-log").replaceChildren(); $("job-error").classList.add("hidden"); $("cancel").disabled = false;
+  show("view-job"); pollJob();
+};
+
+// ---------- running job ----------
+async function pollJob() {
+  if (!job) return;
+  const r = await api.poll(job, jobNext);
+  if (!r.ok) return;
+  jobNext = r.next;
+  const log = $("job-log"), atBottom = log.scrollTop + log.clientHeight >= log.scrollHeight - 8;
+  for (const line of r.lines) log.append(el("div", {}, line));
+  if (atBottom) log.scrollTop = log.scrollHeight;
+  const m = Math.floor(r.elapsed / 60), s = String(r.elapsed % 60).padStart(2, "0");
+  $("job-elapsed").textContent = `${m}:${s} elapsed · ${r.state === "running" ? "running" : r.state}`;
+  if (r.state === "running") { pollTimer = setTimeout(pollJob, 1000); return; }
+  const finished = job; job = null; $("cancel").disabled = true;
+  if (r.state === "done") { await refreshRuns(); toast("Research saved."); openRun(r.run_id); }
+  else {
+    const stop = [...$("job-log").children].map((d) => d.textContent).reverse().find((t) => t.startsWith("Stopped:"));
+    $("job-error").textContent = r.state === "cancelled" ? "Cancelled." : (stop || "The research didn't finish. See the log above.");
+    $("job-error").classList.remove("hidden");
+    const again = el("button", {}, "Back to the form"); again.onclick = () => show("view-new");
+    $("job-error").append(" ", again);
+  }
+}
+async function retryBlocked(n) {
+  const ok = confirm(`Fetch ${n} blocked source${n > 1 ? "s" : ""} WITHOUT Tor?\n\n` +
+    "Those websites will see the IP address you connect from: your VPN's if it's on, otherwise your own. " +
+    "Make sure your VPN and its kill switch are on.\n\nNothing else changes: your research stays in your vault.");
+  if (!ok) return;
+  const r = await api.retry_blocked(currentRun);
+  if (!r.ok) { toast(r.error); return; }
+  job = r.job; jobNext = 0;
+  $("job-title").textContent = "Retrying blocked sources without Tor";
+  $("job-log").replaceChildren(); $("job-error").classList.add("hidden"); $("cancel").disabled = false;
+  show("view-job"); pollJob();
+}
+$("cancel").onclick = async () => { if (job) { await api.cancel(job); toast("Cancelling…"); } };
+
+// ---------- viewing a run ----------
+const STATUS_TEXT = {supported: "Supported", partial: "Partly supported", contradicted: "Contradicted",
+  unsupported: "Not supported", not_checked: "Not checked", corroborated: "Corroborated", unverified: "Unverified"};
+function badge(st) { return el("span", {class: "badge b-" + st}, STATUS_TEXT[st] || st); }
+function linkEl(url, text) { return el("span", {class: "ext-link", "data-href": url, tabindex: "0", title: url}, text || url); }
+
+async function openRun(id) {
+  const r = await api.get_run(id);
+  if (!r.ok) { toast(r.error); return; }
+  runData = r; currentRun = id; drawRuns(); show("view-run"); selectTab("report");
+  $("report-body").innerHTML = r.report_html;  // escaped + link-neutralised in Python
+  $("evidence").classList.add("hidden"); $("runlayout").classList.add("nopanel");
+
+  // claim summary
+  const sum = $("claim-summary"); sum.replaceChildren();
+  if (r.claims_summary) {
+    const cs = r.claims_summary;
+    sum.append(el("b", {}, `${cs.total} claims checked:`));
+    for (const k of ["supported", "partial", "unsupported", "contradicted"]) if (cs[k])
+      sum.append(el("span", {class: "pill"}, el("i", {class: "i-" + k}), `${cs[k]} ${STATUS_TEXT[k].toLowerCase()}`));
+    if (cs.filler) sum.append(el("span", {class: "pill", title: "Sentences with no citation and nothing specific: generalities to cut or check"}, `${cs.filler} unsourced filler`));
+    const cm = r.manifest.citations_marked;
+    if (cm && cm.struck) sum.append(el("span", {class: "pill", title: "Citations that point to nothing this research found: struck through in the text"}, `${cm.struck} invented citation${cm.struck > 1 ? "s" : ""} struck`));
+    const co = cs.corroboration;
+    if (co) {
+      sum.append(el("span", {class: "pill", title: "Stated by two or more independent sources (different organisations, not copied wording)"}, `${co.corroborated} corroborated`));
+      if (co.single_source) sum.append(el("span", {class: "pill", title: "Only one source states this: find a second before relying on it"}, `${co.single_source} single-source`));
+      sum.append(el("span", {class: "pill", title: "Confidence from how many independent sources state each claim and what kind they are"}, `confidence: ${co.high} high · ${co.medium} medium · ${co.low} low`));
+    }
+    if (cm && cm.commercial) sum.append(el("span", {class: "pill", title: "Evidence comes only from a source that sells related products, uses affiliate links, is sponsored or a press release"}, `${cm.commercial} rest on a commercial source`));
+    if (cs.wrong_citation) sum.append(el("span", {class: "pill", title: "The evidence is in a different source from the one cited"}, `${cs.wrong_citation} cite the wrong source`));
+    const sel = el("select", {"aria-label": "Highlighting"},
+      el("option", {value: "all"}, "Highlight all"), el("option", {value: "problems"}, "Highlight problems only"), el("option", {value: "off"}, "No highlighting"));
+    sel.onchange = () => { const b = $("report-body"); b.classList.toggle("hl", sel.value !== "off"); b.classList.toggle("problems", sel.value === "problems"); };
+    sum.append(sel);
+    sum.append(el("span", {class: "hint", style: "width:100%;margin:0"}, "Click any underlined sentence to see the evidence."));
+  } else {
+    sum.append(el("span", {class: "hint", style: "margin:0"}, "Claims weren't checked in this run."));
+  }
+
+  // leads
+  drawLeads();
+
+  // sources with type labels
+  const src = $("tab-sources"); src.replaceChildren();
+  const ul = el("ul", {class: "list"});
+  for (const s of r.sources) ul.append(el("li", {},
+    el("div", {}, el("span", {class: "badge b-type"}, r.type_labels[s.type] || s.type), " ",
+      ...(s.flags || []).map((f) => el("span", {class: "badge b-flag", title: "A reason to find a second source, not proof the page is wrong"}, r.flag_labels[f] || f)), " ", s.title || "(untitled)",
+      s.retrieved_via ? el("span", {class: "hint"}, ` · read via ${s.retrieved_via}`) : ""),
+    linkEl(s.url)));
+  src.append(r.sources.length ? ul : el("p", {class: "hint"}, "No sources recorded."));
+
+  // trail
+  const tr = $("tab-trail"); tr.replaceChildren();
+  const tl = el("ul", {class: "list trail"});
+  const fmt = (e) => {
+    switch (e.kind) {
+      case "start": return `Started (${e.depth}, search: ${e.search})`;
+      case "plan": return `${e.deep ? "Deep research" : "Planned"} searches: ` + (e.queries || []).map((q) => `“${q}”`).join(", ");
+      case "search": return `${e.engine}: “${e.query}” → ${e.results} results` + (e.attempt > 1 ? ` (attempt ${e.attempt})` : "");
+      case "search_failed": return `${e.engine}: “${e.query}” failed (${e.error})`;
+      case "blocked": return `Blocked: ${e.url} (${e.reason})` + (e.recovered_via ? ` → read via ${e.recovered_via}` : " → not read");
+      case "sources_read": return `Read ${e.read} sources (of ${e.found} found)`;
+      case "report_written": return `Report written (${e.words} words)`;
+      case "claims_checked": return `Checked ${e.total} claims`;
+      case "corroborated": return `Corroboration: ${e.corroborated} claims in 2+ independent sources, ${e.single_source} single-source`;
+      case "notes": return `Your confirmed notes: ` + (e.notes || []).map((n) => `“${n}”`).join(", ");
+      case "leads": return `Leads: ${e.found} claims from ${e.posts} forum posts`;
+      default: return e.kind;
+    }
+  };
+  for (const e of r.trail) tl.append(el("li", {}, el("span", {class: "t"}, `${Math.floor(e.t / 60)}:${String(Math.floor(e.t % 60)).padStart(2, "0")}`), fmt(e)));
+  tr.append(r.trail.length ? tl : el("p", {class: "hint"}, "No trail recorded for this run (older run)."));
+
+  // access notes
+  const acc = $("tab-access"); acc.replaceChildren();
+  if (!r.access.length && !r.search_failures.length) acc.append(el("p", {class: "hint"}, "Every source was read directly. Nothing was blocked."));
+  const al = el("ul", {class: "list"});
+  for (const a of r.access) {
+    const pdf = a.reason.startsWith("PDF not read");
+    al.append(el("li", {},
+      el("span", {class: "tag " + (a.recovered_via ? "ok" : "bad")}, a.recovered_via ? "recovered" : pdf ? "PDF skipped" : "not read"),
+      linkEl(a.url),
+      el("div", {class: "hint"}, pdf
+        ? (a.recovered_via ? `A PDF (PDF reading was off); a non-PDF copy was read via ${a.recovered_via}` : `A PDF, not read because PDF reading was off for this run. No non-PDF copy found (tried ${a.tried.join(", ")}).`)
+        : a.recovered_via ? `Blocked (${a.reason}); read via ${a.recovered_via}` : `Blocked: ${a.reason}. Tried: ${a.tried.join(", ")}`)));
+  }
+  for (const f of r.search_failures) al.append(el("li", {}, el("span", {class: "tag bad"}, "search failed"),
+    `${f.search}: “${f.query}”`, el("div", {class: "hint"}, `${f.error} (after ${f.attempts} attempts)`)));
+  if (al.children.length) acc.append(al);
+  const stillBlocked = r.access.filter((a) => !a.recovered_via && !a.reason.startsWith("PDF not read")).length;
+  if (stillBlocked) {
+    const b = el("button", {}, `Retry ${stillBlocked} blocked source${stillBlocked > 1 ? "s" : ""} without Tor…`);
+    b.onclick = () => retryBlocked(stillBlocked);
+    acc.append(el("div", {class: "notice warn", style: "margin-top:14px"},
+      el("div", {style: "margin-bottom:8px"}, "These sources refused Tor. You can fetch them without Tor and re-check the report's weaker claims. Those websites will then see your VPN's IP address (or yours, if the VPN is off)."), b));
+  }
+
+  // details
+  const m = r.manifest, det = $("tab-details"); det.replaceChildren();
+  const cc = m.citation_check;
+  const rows = [["Question", m.question], ["Started", fmtDate(m.started)], ["Finished", fmtDate(m.finished)],
+    ["Depth", m.depth], ["Privacy level", m.level], ["Sandboxed", m.sandboxed ? "yes" : (m.tails ? "Tails (OS-enforced)" : "no")],
+    ["Through Tor", m.proxy ? "yes" : "no"], ["Model", m.model], ["Search", m.search],
+    ["Your search terms", (m.search_terms || []).join(" · ") || "none"],
+    ["Date range", m.date_from || m.date_to ? `${m.date_from || "any"} to ${m.date_to || "today"}` : "any time"],
+    ["Your documents", m.documents ? "yes" : "no"],
+    ["Your confirmed notes", (m.notes || []).join(" · ") || "none"],
+    ["Corroboration", m.corroborate ? "counted independent sources per claim" : "not counted"],
+    ["PDFs from the web", m.read_pdfs ? "read" : "not read (off)"],
+    ["Citation links", cc ? `${cc.verified} of ${cc.cited} verified` + ((cc.secondhand || []).length ? ` · ${cc.secondhand.length} second-hand` : "") + (cc.unknown.length ? ` · ${cc.unknown.length} not found in any source` : "") : "not checked (older run)"],
+    ["Material trimmed to fit", m.context_fit?.trimmed ? `yes (~${m.context_fit.material_tokens} → ~${m.context_fit.budget_tokens} tokens)` : "no"],
+    ["Warnings", (m.warnings || []).join(" ") || "none"]];
+  const kv = el("div", {class: "kv"}); for (const [k, v] of rows) kv.append(el("div", {}, k), el("div", {}, v ?? ""));
+  det.append(kv);
+}
+
+function drawLeads() {
+  const box = $("tab-leads"), r = runData; box.replaceChildren();
+  if (!r.has_leads) { box.append(el("p", {class: "hint"}, "This run didn't look for leads. Tick “Look for leads on public forums” (on by default for Deep).")); return; }
+  const leads = r.leads, top = 10, shown = showAllLeads ? leads : leads.slice(0, top);
+  box.append(el("p", {class: "notice warn"}, "Leads are specific claims from public forum posts. They are NOT verified facts. Use them as tips to investigate; each shows whether the research sources back it up."));
+  const bar = el("div", {class: "summary"}, el("b", {}, `${leads.length} leads from ${r.leads_posts} posts`));
+  if (leads.length > top) {
+    const t = el("button", {}, showAllLeads ? `Show top ${top}` : `Show all ${leads.length} leads`);
+    t.onclick = () => { showAllLeads = !showAllLeads; drawLeads(); };
+    bar.append(t);
+  }
+  bar.append(el("span", {class: "hint", style: "width:100%;margin:0"}, "Ranked by how specific and relevant they are, never by popularity. Nothing is hidden: “Show all” lists every one."));
+  box.append(bar);
+  if (!leads.length) box.append(el("p", {class: "hint"}, "No specific claims were found in forum posts."));
+  for (const l of shown) {
+    const d = el("div", {class: "lead"},
+      el("div", {}, badge(l.status), " ", el("span", {class: "hint"}, `${l.site}${l.posted ? " · " + l.posted : ""}${l.thread ? " · " + l.thread : ""}`)),
+      el("div", {class: "claimtext"}, l.claim),
+      el("blockquote", {}, `“${l.quote}”`),
+      el("div", {}, "Post: ", linkEl(l.url)));
+    if (l.evidence_quote) d.append(el("div", {class: "hint"}, l.status === "contradicted" ? "Contradicted by: " : "Backed by: ", `“${l.evidence_quote}” `, linkEl(l.evidence_url, "(source)")));
+    box.append(d);
+  }
+}
+
+function showEvidence(cid) {
+  const c = (runData?.claims || []).find((x) => x.cid === cid);
+  if (!c) return;
+  for (const x of document.querySelectorAll(".claim.sel")) x.classList.remove("sel");
+  for (const x of document.querySelectorAll(`.claim[data-claim="${cid}"]`)) x.classList.add("sel");
+  const ev = $("evidence"); ev.replaceChildren();
+  ev.append(el("div", {style: "display:flex;justify-content:space-between;align-items:center"}, badge(c.status),
+    Object.assign(el("button", {class: "ghost", "aria-label": "Close"}, "✕"), {onclick: () => { ev.classList.add("hidden"); $("runlayout").classList.add("nopanel"); }})));
+  ev.append(el("h3", {style: "margin-top:10px"}, c.text));
+  if (c.quote) {
+    ev.append(el("div", {class: "hint"}, c.status === "contradicted" ? "A source says instead:" : "The source says (exact words, machine-checked):"));
+    ev.append(el("blockquote", {}, `“${c.quote}”`));
+    ev.append(el("div", {}, el("span", {class: "badge b-type"}, runData.type_labels[c.source_type] || c.source_type), " ",
+      ...(c.source_flags || []).map((f) => el("span", {class: "badge b-flag"}, runData.flag_labels[f] || f)), " ", c.source_title || ""));
+    ev.append(el("div", {style: "margin:4px 0 10px"}, linkEl(c.source_url)));
+  }
+  if (c.confidence) {
+    const n = c.independent_sources || 1;
+    ev.append(el("div", {style: "margin:10px 0 4px"}, el("span", {class: "badge b-" + c.confidence}, `${c.confidence[0].toUpperCase() + c.confidence.slice(1)} confidence`),
+      c.confidence === "disputed" ? "" : el("span", {class: "hint"}, ` · ${n} independent source${n > 1 ? "s" : ""}`)));
+    const others = c.corroboration || [];
+    if (others.length) {
+      ev.append(el("div", {class: "hint"}, "Also stated by:"));
+      for (const x of others) ev.append(el("div", {class: "corro" + (x.independent ? "" : " dup")},
+        el("div", {}, el("span", {class: "badge b-type"}, runData.type_labels[x.type] || x.type), " ",
+          ...(x.flags || []).map((f) => el("span", {class: "badge b-flag"}, runData.flag_labels[f] || f)), " ", x.title || ""),
+        el("blockquote", {style: "margin:6px 0"}, `“${x.quote}”`), linkEl(x.url),
+        x.independent ? "" : el("div", {class: "hint"}, `Not counted: ${x.note}`)));
+    } else if (c.confidence !== "disputed") {
+      ev.append(el("p", {class: "notice warn"}, "Only one source states this. Find a second, independent source before relying on it."));
+    }
+  }
+  if (c.cited && c.cited.length) {
+    if (c.quote && !c.from_cited_source) ev.append(el("p", {class: "notice warn"}, "The evidence is in a different source from the one this sentence cites. The citation may be wrong."));
+    if (c.cited_source_read === false) ev.append(el("p", {class: "notice warn"}, "The source this sentence cites wasn't read by the research."));
+    ev.append(el("div", {class: "hint"}, "Cited in the report:"));
+    for (const u of c.cited) ev.append(el("div", {}, linkEl(u)));
+  }
+  if (c.explanation) ev.append(el("p", {class: "hint", style: "margin-top:10px"}, c.explanation));
+  ev.classList.remove("hidden"); $("runlayout").classList.remove("nopanel");
+}
+document.addEventListener("click", (e) => {
+  const c = e.target.closest(".claim[data-claim]");
+  if (c && !e.target.closest(".ext-link") && !selecting()) showEvidence(Number(c.dataset.claim));
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && e.target.matches?.(".claim[data-claim]")) showEvidence(Number(e.target.dataset.claim));
+});
+function selectTab(name) {
+  for (const b of $("tabs").children) b.classList.toggle("on", b.dataset.tab === name);
+  for (const t of ["report", "leads", "sources", "trail", "access", "details"]) $("tab-" + t).classList.toggle("hidden", t !== name);
+}
+$("tabs").onclick = (e) => { const b = e.target.closest("button"); if (b) selectTab(b.dataset.tab); };
+$("export").onclick = async () => {
+  const r = await api.export_run(currentRun);
+  if (r.ok) toast("Exported (unencrypted) to " + r.folder); else if (r.error !== "cancelled") toast(r.error);
+};
+$("delete").onclick = async () => {
+  if (!confirm("Delete this research permanently? This can't be undone.")) return;
+  const r = await api.delete_run(currentRun);
+  if (r.ok) { toast("Deleted."); currentRun = null; await refreshRuns(); newResearch(); } else toast(r.error);
+};
+
+// ---------- start ----------
+window.addEventListener("pywebviewready", async () => {
+  api = window.pywebview.api;
+  prefs = await api.get_prefs(); applyPrefs();
+  showUnlock();
+});
+</script>
+</body>
+</html>

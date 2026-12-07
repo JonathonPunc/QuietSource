@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Quiet Source
+Comment=Private research assistant (local AI, Tor, encrypted)
+Exec="/path/to/quiet-source/.venv/bin/python" -m quietsource gui
+Path=/path/to/quiet-source
+Icon=quiet-source
+Terminal=false
+Categories=Office;
+StartupWMClass=Quiet Source

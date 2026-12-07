@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+.env.*
+# Research output and documents never go in the repo
+runs/
+my-docs/
+outputs/
+logs/
+.searxng/
+
+# Notes that must never be published (business plans, own-machine details)
+private/
