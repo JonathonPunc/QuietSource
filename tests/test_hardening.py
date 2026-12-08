@@ -245,3 +245,42 @@ class RemoteDnsTests(unittest.TestCase):
             self.assertEqual(os.environ.get("QS_REMOTE_DNS"), "1")
             privacy.apply_environment(privacy.RunSettings(proxy=None, searx_url="http://127.0.0.1:1"))
             self.assertIsNone(os.environ.get("QS_REMOTE_DNS"))
+
+
+class SearxStartupTests(unittest.TestCase):
+    """A failed Tor check at SearXNG startup is retried, then explained plainly."""
+
+    def make(self, starts, tor_failed=True):
+        from quietsource import searxng
+        tries = []
+
+        def fake_start(inst, proxy):
+            tries.append(inst.port)
+            inst.proc = mock.Mock(returncode=1, poll=lambda: 1)
+            return starts.pop(0)
+        with mock.patch.object(searxng, "installed", return_value=True), \
+                mock.patch.object(searxng.Instance, "_start", fake_start), \
+                mock.patch.object(searxng.Instance, "_tor_check_failed", return_value=tor_failed), \
+                mock.patch.object(searxng.time, "sleep"):
+            try:
+                inst = searxng.Instance(proxy="socks5h://127.0.0.1:9050")
+                inst.proc = mock.Mock(poll=lambda: 0)
+                inst.stop()
+                return "started", tries
+            except searxng.SearxError as e:
+                return str(e), tries
+
+    def test_retries_then_succeeds(self):
+        result, tries = self.make([False, True])
+        self.assertEqual(result, "started")
+        self.assertEqual(len(tries), 2)
+
+    def test_tor_down_explained(self):
+        result, tries = self.make([False, False, False])
+        self.assertEqual(len(tries), 3)
+        self.assertIn("systemctl restart tor", result)
+
+    def test_other_failures_not_retried(self):
+        result, tries = self.make([False], tor_failed=False)
+        self.assertEqual(len(tries), 1)
+        self.assertIn("exited during startup", result)

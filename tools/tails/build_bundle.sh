@@ -5,7 +5,9 @@
 # Nothing in the bundle needs to be downloaded on Tails.
 #
 #   tools/tails/build_bundle.sh [OUTPUT_DIR] [MODEL ...]
-#   e.g. tools/tails/build_bundle.sh ~/ar-tails qwen3:8b nomic-embed-text
+#   e.g. tools/tails/build_bundle.sh ~/quiet-source-tails qwen3:8b nomic-embed-text
+#   Model "none" builds the release bundle without models (for GitHub, whose
+#   files are limited to 2 GB); people add them with add_models.sh.
 set -euo pipefail
 
 APP="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -13,6 +15,7 @@ OUT="${1:-$HOME/quiet-source-tails}"
 shift || true
 MODELS=("$@")
 [ ${#MODELS[@]} -eq 0 ] && MODELS=(qwen3:8b nomic-embed-text)
+[ "${MODELS[*]}" = none ] && MODELS=()
 PY_TAILS="${QS_BUNDLE_PYTHON:-3.13}"   # Tails 7.x = Debian 13 "Trixie" = Python 3.13
 CP_ABI="cp${PY_TAILS/./}"
 OLLAMA_MODELS_DIR="${OLLAMA_MODELS:-/usr/share/ollama/.ollama/models}"
@@ -91,32 +94,16 @@ find "$OLIB" -maxdepth 1 -type l -exec cp -P {} "$OUT/ollama/lib/ollama/" \;
 [ -d "$OLIB/vulkan" ] && cp -r "$OLIB/vulkan" "$OUT/ollama/lib/ollama/"
 "$OUT/ollama/bin/ollama" --version 2>/dev/null | tail -1 || true
 
-say "Models: ${MODELS[*]}"
-python3 - "$OLLAMA_MODELS_DIR" "$OUT/models" "${MODELS[@]}" <<'EOF'
-import json, shutil, sys
-from pathlib import Path
-src, dst, names = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3:]
-for name in names:
-    model, _, tag = name.partition(":")
-    tag = tag or "latest"
-    mf = src / "manifests" / "registry.ollama.ai" / "library" / model / tag
-    if not mf.exists():
-        sys.exit(f"Model {name} isn't installed here (ollama pull {name})")
-    out_mf = dst / mf.relative_to(src)
-    out_mf.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(mf, out_mf)
-    m = json.loads(mf.read_text())
-    for layer in [m["config"], *m["layers"]]:
-        blob = layer["digest"].replace(":", "-")
-        (dst / "blobs").mkdir(exist_ok=True)
-        if not (dst / "blobs" / blob).exists():
-            shutil.copy2(src / "blobs" / blob, dst / "blobs" / blob)
-    print(f"  {name}")
-EOF
+if [ ${#MODELS[@]} -gt 0 ]; then
+  say "Models: ${MODELS[*]}"
+  QS_BUNDLE="$OUT" OLLAMA_MODELS="$OLLAMA_MODELS_DIR" bash "$APP/tools/tails/add_models.sh" "${MODELS[@]}"
+else
+  say "No models (release bundle): people add them with add_models.sh"
+fi
 
 say "Installer and checksums"
-cp "$APP/tools/tails/install.sh" "$APP/tools/tails/TAILS.md" "$OUT/"
-chmod +x "$OUT/install.sh"
+cp "$APP/tools/tails/install.sh" "$APP/tools/tails/add_models.sh" "$APP/tools/tails/TAILS.md" "$OUT/"
+chmod +x "$OUT/install.sh" "$OUT/add_models.sh"
 (cd "$OUT" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
 du -sh "$OUT"
 echo "Bundle ready: $OUT"

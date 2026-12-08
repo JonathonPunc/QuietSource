@@ -1,10 +1,51 @@
 # Quiet Source
 
-A private research agent for journalists and students. Local AI models, free search, Tor by default. See [PLAN.md](PLAN.md) for the full design.
+**Private, verifiable research for journalists, researchers and students.**
 
-**Status: Phase 2.** Network sandbox, encrypted vault, Tor-block fallbacks, depth presets, search terms and dates, desktop app, and the evidence layer: every claim checked against the sources, forum leads, research trail, citation styles and a fact-check sheet.
+Ask a question; Quiet Source searches the web and your own documents, writes a report, and then **checks every claim in it against the sources**, showing you the exact words each claim rests on. Everything runs on your own computer: a local AI model, web traffic through Tor, and your research stored encrypted.
 
-## Setup (Linux Mint / Ubuntu / Debian)
+<!-- SCREENSHOT: assets/screenshot.png (added after the next demo run) -->
+
+- **Shows its work.** Every sentence is linked to the passage that supports it, machine-checked word for word. Invented or wrong citations are struck out or flagged in the text, and unsourced filler is marked.
+- **Private by default.** A local AI model (no cloud), web searches and page fetches only through Tor inside a network sandbox, a private search engine, and an encrypted vault. Search engines and websites see your search terms but not who you are; your questions, reports and notes stay on your computer.
+- **Built for checking.** A fact-check sheet, source types and commercial-interest flags, optional corroboration counts with confidence levels, and citations in APA, MLA, Chicago or AP style.
+- **Runs on Linux and on [Tails](https://tails.net),** the amnesic operating system journalists use for sensitive work.
+
+**Status: beta.** Tested on Linux Mint 22 and on Tails 7.18 (in a virtual machine). It's built by one developer and has had an internal security review ([SECURITY-AUDIT.md](SECURITY-AUDIT.md)), not yet an independent audit. Please report problems privately; see [SECURITY.md](SECURITY.md).
+
+## Quick start (Linux Mint / Ubuntu / Debian)
+
+You need a computer with 16 GB of RAM or more for the default model; a graphics card makes it much faster but isn't required.
+
+```bash
+sudo apt install git tor python3-venv python3-gi gir1.2-webkit2-4.1
+```
+
+```bash
+git clone https://github.com/Quiet-Source/QuietSource.git quiet-source && cd quiet-source
+```
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt && ln -s /usr/lib/python3/dist-packages/gi "$(.venv/bin/python -c 'import site; print(site.getsitepackages()[0])')/gi"
+```
+
+Install [Ollama](https://ollama.com) (the local AI runner), then download the two models (about 5.5 GB):
+
+```bash
+ollama pull qwen3:8b && ollama pull nomic-embed-text
+```
+
+Install the private search engine (about 5 minutes), check the sandbox, and start the app:
+
+```bash
+./tools/install_searxng.sh && .venv/bin/python -m quietsource selftest && .venv/bin/python -m quietsource gui
+```
+
+The first time, the app asks you to choose a vault passphrase. **If you forget it, your saved research can't be recovered.**
+
+For Tails, follow [tools/tails/TAILS.md](tools/tails/TAILS.md). For design notes, see [PLAN.md](PLAN.md).
+
+## Setup in detail
 
 System packages:
 

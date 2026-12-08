@@ -39,19 +39,38 @@ Follow the official instructions at **https://tails.net/install/**. Download Tai
 
 3. When Tails asks, choose **Install Every Time**. They'll then be reinstalled automatically at each start.
 
-## 4. Get the bundle
+## 4. Get the bundle (on your normal Linux computer)
 
-If someone gave you a bundle, skip to step 5. To build one yourself, run this in the project folder on your normal computer:
+### Option A: download a release (easiest)
+
+1. On the project's [GitHub Releases page](https://github.com/Quiet-Source/QuietSource/releases), download `quiet-source-tails-<version>.tar.gz` and `quiet-source-tails-<version>.tar.gz.asc`.
+2. Check the download is genuine before opening it. Get the project's public key and fingerprint as described in step 6, then:
+
+   ```
+   gpg --import release-signing-key.asc
+   gpg --verify quiet-source-tails-<version>.tar.gz.asc quiet-source-tails-<version>.tar.gz
+   ```
+
+   It must say **Good signature** with the published fingerprint.
+3. Unpack it: `tar -xzf quiet-source-tails-<version>.tar.gz`
+4. **Add the AI models.** They're too big for GitHub, so the release comes without them. With [Ollama](https://ollama.com) installed on this computer:
+
+   ```
+   ollama pull qwen3:8b && ollama pull nomic-embed-text
+   cd quiet-source-tails && bash add_models.sh qwen3:8b nomic-embed-text
+   ```
+
+   Use `qwen3:4b` instead of `qwen3:8b` if the computer you'll run Tails on has less than 16 GB of RAM (see the table at the top). Always include `nomic-embed-text`. The installer checks every model file, so a damaged copy is caught.
+
+### Option B: build it yourself from the source
+
+In the project folder (with the app set up as in the README):
 
 ```
 tools/tails/build_bundle.sh ~/quiet-source-tails qwen3:8b nomic-embed-text
 ```
 
-This makes a folder with everything Tails needs: the app, all Python packages for Tails' Python 3.13, the private search engine, Ollama and the models you list. Nothing has to be downloaded on Tails.
-
-**Model choice:** `qwen3:8b` needs about 6 GB of RAM while running. On a 16 GB machine running Tails, a smaller model is more comfortable: run `ollama pull qwen3:4b` on your normal computer first, then build with `qwen3:4b nomic-embed-text` instead. Always include `nomic-embed-text`.
-
-Then sign it, so others can check it's genuine (GPG asks for your signing key's password; create the key once with `tools/release/create_signing_key.sh`):
+This makes a folder with everything Tails needs, models included. Use `none` instead of model names for a release bundle without models. To let others check a bundle you built, sign it (create the key once with `tools/release/create_signing_key.sh`):
 
 ```
 tools/release/sign_bundle.sh ~/quiet-source-tails
@@ -67,7 +86,9 @@ Copy the bundle folder to a second USB stick or external drive. Then, in Tails (
 
 A bundle could be altered on its way to you. The signature proves who made it, **but only if you get the public key from somewhere other than the bundle**.
 
-1. Get the project's public key (`release-signing-key.asc`) and its **fingerprint** from the project's website or GitHub page. Don't use any copy that came with the bundle.
+1. Get the project's public key from [`keys/release-signing-key.asc`](https://github.com/Quiet-Source/QuietSource/blob/main/keys/release-signing-key.asc) on GitHub, and its **fingerprint** from the README there. Check the fingerprint against at least one other place the project publishes it. Don't use any copy that came with the bundle. The fingerprint is:
+
+   `DF3A FC11 1610 1B56 36EA  89E6 2B46 91E5 CEBC 059C`
 2. In Tails, open **Console** in the folder holding the bundle and run:
 
    ```

@@ -48,6 +48,33 @@ else
   die "This bundle isn't signed, so there's no way to tell who made it. $UNVERIFIED"
 fi
 
+say "Checking the AI models"
+# Release bundles come without models (GitHub's file limit); they're added
+# on a normal computer with add_models.sh. Model files are named after their
+# own SHA-256, so any not covered by the signed checksums are checked here.
+if ! find "$BUNDLE/models/manifests" -type f 2>/dev/null | grep -q .; then
+  cat >&2 <<EOF2
+
+STOPPED: This bundle has no AI models yet.
+
+On your normal Linux computer (not Tails), with Ollama installed:
+  ollama pull qwen3:8b && ollama pull nomic-embed-text
+  bash add_models.sh qwen3:8b nomic-embed-text
+(run add_models.sh from inside this bundle folder; use qwen3:4b instead of
+qwen3:8b if the Tails computer has less than 16 GB of RAM). Then copy the
+bundle to Tails again and run this installer.
+EOF2
+  exit 1
+fi
+for blob in "$BUNDLE"/models/blobs/sha256-*; do
+  [ -e "$blob" ] || continue
+  rel="./models/blobs/$(basename "$blob")"
+  grep -q " $rel\$" "$BUNDLE/SHA256SUMS" && continue  # already checked and signed
+  want="${blob##*/sha256-}"
+  [ "$(sha256sum "$blob" | cut -d' ' -f1)" = "$want" ] \
+    || die "A model file is damaged ($(basename "$blob")). Run add_models.sh again."
+done
+
 missing=()
 python3 -c 'import venv, ensurepip' 2>/dev/null || missing+=(python3-venv)
 python3 -c 'import gi; gi.require_version("WebKit2", "4.1")' 2>/dev/null \

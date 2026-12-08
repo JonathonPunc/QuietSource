@@ -15,6 +15,7 @@ import secrets
 import socket
 import subprocess
 import tempfile
+import threading
 import time
 import urllib.request
 from pathlib import Path
@@ -88,13 +89,40 @@ def settings_yaml(port: int, proxy: str | None) -> str:
     }, indent=1)
 
 
+TOR_DOWN = ("Tor is running but can't reach the Tor network right now, so the private "
+            "search engine can't start. This often happens after a VPN reconnects or the "
+            "network changes. Restart Tor (sudo systemctl restart tor), wait a minute, and "
+            "try again. On Tails, check the Tor status icon at the top right.")
+STARTUP_TRIES = 3  # each try uses fresh Tor circuits
+
+
 class Instance:
+    """Our private SearXNG. With Tor it checks, once at startup, that its
+    traffic really leaves through Tor, and quits if that one request fails;
+    a slow circuit shouldn't end the whole run, so startup is retried."""
+
     def __init__(self, proxy: str | None, port: int | None = None):
         if not installed():
             raise SearxError("SearXNG isn't installed. Run tools/install_searxng.sh")
-        self.port = port or _free_port()
-        self.url = f"http://127.0.0.1:{self.port}"
         self._dir = Path(tempfile.mkdtemp(prefix="qs-searxng-"))
+        self.proc = None
+        try:
+            for attempt in range(1, STARTUP_TRIES + 1):
+                self.port = port if port and attempt == 1 else _free_port()
+                self.url = f"http://127.0.0.1:{self.port}"
+                if self._start(proxy):
+                    return
+                if not self._tor_check_failed():
+                    raise SearxError(f"SearXNG exited during startup "
+                                     f"(code {self.proc.returncode})")
+                time.sleep(3 * attempt)
+            raise SearxError(TOR_DOWN)
+        except BaseException:
+            self.stop()
+            raise
+
+    def _start(self, proxy: str | None) -> bool:
+        """Start once (new settings, so new circuits). True when it's serving."""
         (self._dir / "settings.yml").write_text(settings_yaml(self.port, proxy))
         env = {k: v for k, v in os.environ.items()
                if not k.lower().endswith("_proxy")}  # it uses its own settings, not ours
@@ -108,26 +136,47 @@ class Instance:
                                "run_name='__main__', alter_sys=True)")
         self.proc = subprocess.Popen([str(PYTHON), "-c", run], env=env,
                                      cwd=self._dir, stdout=subprocess.DEVNULL,
-                                     stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
-        self._wait()
+                                     stderr=subprocess.PIPE, stdin=subprocess.DEVNULL,
+                                     text=True, errors="replace")
+        # Its error output is read in memory only (it can contain search
+        # addresses): the last lines are kept until startup, then discarded.
+        self._startup_lines: list[str] = []
+        self._serving = threading.Event()
+        threading.Thread(target=self._drain, args=(self.proc,), daemon=True).start()
+        return self._wait()
 
-    def _wait(self, timeout: float = 45.0) -> None:
+    def _drain(self, proc) -> None:
+        for line in proc.stderr:
+            if not self._serving.is_set():
+                self._startup_lines = (self._startup_lines + [line])[-50:]
+
+    def _tor_check_failed(self) -> bool:
+        try:
+            self.proc.wait(2)  # let the reader take its last lines
+        except subprocess.TimeoutExpired:
+            pass
+        time.sleep(0.2)
+        return any("Invalid network configuration" in line for line in self._startup_lines)
+
+    def _wait(self, timeout: float = 45.0) -> bool:
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         deadline = time.time() + timeout
         while time.time() < deadline:
             if self.proc.poll() is not None:
-                raise SearxError(f"SearXNG exited during startup (code {self.proc.returncode})")
+                return False
             try:
                 with opener.open(f"{self.url}/healthz", timeout=2) as r:
                     if r.status == 200:
-                        return
+                        self._serving.set()
+                        self._startup_lines = []
+                        return True
             except OSError:
                 time.sleep(0.5)
-        self.stop()
+        self.proc.kill()
         raise SearxError("SearXNG didn't start in time")
 
     def stop(self) -> None:
-        if self.proc.poll() is None:
+        if self.proc is not None and self.proc.poll() is None:
             self.proc.terminate()
             try:
                 self.proc.wait(5)
