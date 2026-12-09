@@ -92,7 +92,9 @@ def settings_yaml(port: int, proxy: str | None) -> str:
 TOR_DOWN = ("Tor is running but can't reach the Tor network right now, so the private "
             "search engine can't start. This often happens after a VPN reconnects or the "
             "network changes. Restart Tor (sudo systemctl restart tor), wait a minute, and "
-            "try again. On Tails, check the Tor status icon at the top right.")
+            "try again. If it keeps happening, your network may be blocking Tor: turn on "
+            "your VPN, or set up Tor bridges. On Tails, check the Tor status icon at the "
+            "top right.")
 STARTUP_TRIES = 3  # each try uses fresh Tor circuits
 
 

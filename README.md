@@ -4,7 +4,7 @@
 
 Ask a question; Quiet Source searches the web and your own documents, writes a report, and then **checks every claim in it against the sources**, showing you the exact words each claim rests on. Everything runs on your own computer: a local AI model, web traffic through Tor, and your research stored encrypted.
 
-<!-- SCREENSHOT: assets/screenshot.png (added after the next demo run) -->
+![The Quiet Source research form: Tor, local AI and vault status at the top, thoroughness choice, sources, your own search terms, and claim checking options](assets/screenshot.png)
 
 - **Shows its work.** Every sentence is linked to the passage that supports it, machine-checked word for word. Invented or wrong citations are struck out or flagged in the text, and unsourced filler is marked.
 - **Private by default.** A local AI model (no cloud), web searches and page fetches only through Tor inside a network sandbox, a private search engine, and an encrypted vault. Search engines and websites see your search terms but not who you are; your questions, reports and notes stay on your computer.

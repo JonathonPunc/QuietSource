@@ -578,7 +578,14 @@ function drawRuns() {
 $("filter").oninput = drawRuns;
 
 // ---------- new research form ----------
-function newResearch() { currentRun = null; drawRuns(); show(job ? "view-job" : "view-new"); if (!job) $("question").focus(); }
+// A run that ended while the vault was locked: shown after unlocking, not lost.
+let jobOutcome = null;  // {state, run_id}, cleared once seen
+function newResearch() {
+  currentRun = null; drawRuns();
+  if (jobOutcome && jobOutcome.state === "done") { const id = jobOutcome.run_id; jobOutcome = null; openRun(id); return; }
+  const showJob = job || (jobOutcome && jobOutcome.state !== "done");
+  show(showJob ? "view-job" : "view-new"); if (!showJob) $("question").focus();
+}
 $("new-btn").onclick = newResearch;
 $("dates").onchange = () => {
   $("custom-dates").classList.toggle("hidden", $("dates").value !== "custom");
@@ -707,7 +714,7 @@ $("start").onclick = async () => {
   }
   $("start").disabled = false;
   if (!r.ok) { err.textContent = r.error; err.classList.remove("hidden"); return; }
-  job = r.job; jobNext = 0; resetClarify();
+  job = r.job; jobNext = 0; jobOutcome = null; resetClarify();
   $("job-title").textContent = params.question.trim();
   $("job-log").replaceChildren(); $("job-error").classList.add("hidden"); $("cancel").disabled = false;
   show("view-job"); pollJob();
@@ -726,12 +733,15 @@ async function pollJob() {
   $("job-elapsed").textContent = `${m}:${s} elapsed · ${r.state === "running" ? "running" : r.state}`;
   if (r.state === "running") { pollTimer = setTimeout(pollJob, 1000); return; }
   const finished = job; job = null; $("cancel").disabled = true;
+  const locked = $("app").classList.contains("hidden");
+  if (r.state === "done" && locked) { jobOutcome = {state: "done", run_id: r.run_id}; return; }
   if (r.state === "done") { await refreshRuns(); toast("Research saved."); openRun(r.run_id); }
   else {
+    jobOutcome = {state: r.state};
     const stop = [...$("job-log").children].map((d) => d.textContent).reverse().find((t) => t.startsWith("Stopped:"));
     $("job-error").textContent = r.state === "cancelled" ? "Cancelled." : (stop || "The research didn't finish. See the log above.");
     $("job-error").classList.remove("hidden");
-    const again = el("button", {}, "Back to the form"); again.onclick = () => show("view-new");
+    const again = el("button", {}, "Back to the form"); again.onclick = () => { jobOutcome = null; show("view-new"); };
     $("job-error").append(" ", again);
   }
 }
