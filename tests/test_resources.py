@@ -48,3 +48,38 @@ class MemoryCheckTests(unittest.TestCase):
             self.assertEqual(api.start_research({"question": "q"}),
                              {"ok": False, "memory_warning": "short on memory"})
             self.assertTrue(api.start_research({"question": "q", "ignore_memory": True})["ok"])
+
+
+def fake_ps(models):
+    def opener_open(self, url, *a, **k):
+        return io.BytesIO(json.dumps({"models": models}).encode())
+    return mock.patch("urllib.request.OpenerDirector.open", opener_open)
+
+
+class SpeedTests(unittest.TestCase):
+    URL = "http://127.0.0.1:11434"
+
+    def test_model_in_graphics_memory_is_fast(self):
+        with fake_ps([{"name": "qwen3:8b", "size": 100, "size_vram": 100}]):
+            self.assertEqual(resources.ai_speed(self.URL), "gpu")
+
+    def test_model_on_processor_is_slow(self):
+        with fake_ps([{"name": "qwen3:8b", "size": 100, "size_vram": 0}]):
+            self.assertEqual(resources.ai_speed(self.URL), "cpu")
+
+    def test_partly_on_processor_counts_as_slow(self):
+        # 33 of 37 layers on the card was still over an hour for Standard
+        with fake_ps([{"name": "qwen3:8b", "size": 100, "size_vram": 88}]):
+            self.assertEqual(resources.ai_speed(self.URL), "cpu")
+
+    def test_unknown_when_nothing_loaded(self):
+        with fake_ps([]):
+            self.assertIsNone(resources.ai_speed(self.URL))
+
+    def test_unknown_when_ollama_is_down(self):
+        with mock.patch("urllib.request.OpenerDirector.open", side_effect=OSError):
+            self.assertIsNone(resources.ai_speed(self.URL))
+
+    def test_tails_is_always_processor(self):
+        with fake_ps([]):
+            self.assertEqual(resources.ai_speed(self.URL, tails=True), "cpu")

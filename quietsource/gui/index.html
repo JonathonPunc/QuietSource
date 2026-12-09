@@ -271,6 +271,7 @@ details summary { cursor: pointer; color: var(--muted); }
         <div class="field">
           <label>How thorough?</label>
           <div class="seg" id="depth"></div>
+          <p class="hint" id="speed-note"></p>
         </div>
         <div class="grid2">
           <div class="field">
@@ -542,7 +543,14 @@ async function refreshStatus() {
   if (!status.models.length) sel.append(el("option", {value: ""}, "No models found"));
   if (keep) sel.value = keep; else if (status.models.includes("qwen3:8b")) sel.value = "qwen3:8b";
   const seg = $("depth"); seg.replaceChildren();
-  const times = {quick: "about 3–5 min", standard: "about 5–15 min", deep: "20–45 min or more"};
+  // Ollama on a graphics card vs on the processor: several times slower without one.
+  const times = status.ai_speed === "cpu"
+    ? {quick: "about 20–40 min", standard: "about 45–90 min", deep: "2 hours or more"}
+    : {quick: "about 3–5 min", standard: "about 5–15 min", deep: "20–45 min or more"};
+  $("speed-note").textContent = status.ai_speed === "cpu"
+    ? "The AI model doesn't fit fully on a graphics card on this computer, so research is slow. Quick is a good place to start; you can lock the vault and come back."
+    : status.ai_speed === "gpu" ? ""
+    : "Times are for a computer with a graphics card. Without one, expect several times longer.";
   for (const [name, desc] of Object.entries(status.depths)) {
     const b = el("button", {type: "button", title: desc, class: name === depth ? "on" : ""},
       el("b", {}, name[0].toUpperCase() + name.slice(1)), el("small", {}, times[name] || ""));

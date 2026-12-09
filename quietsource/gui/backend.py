@@ -19,7 +19,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-from .. import privacy, searxng
+from .. import privacy, resources, searxng
 from ..presets import DEPTHS
 from ..search_options import SYNTAX_HELP
 from ..vault import DEFAULT_DIR, Vault, VaultError
@@ -141,6 +141,23 @@ class Api:
         PREFS.write_text(json.dumps(merged))
         return merged
 
+    # ------------------------------------------------------------ speed
+    def _note_speed(self) -> str | None:
+        """Remember whether the model runs on a graphics card or the CPU.
+
+        Ollama only reports this while a model is loaded, so the last answer
+        is kept for the time estimates on the form."""
+        speed = resources.ai_speed("http://127.0.0.1:11434", tails=is_tails())
+        prefs = self.get_prefs()
+        if speed and prefs.get("ai_speed") != speed:
+            prefs["ai_speed"] = speed
+            try:
+                PREFS.parent.mkdir(parents=True, exist_ok=True)
+                PREFS.write_text(json.dumps(prefs))
+            except OSError:
+                pass
+        return speed or prefs.get("ai_speed")
+
     # ----------------------------------------------------------- status
     def status(self) -> dict:
         def port_open(port):
@@ -170,6 +187,7 @@ class Api:
             "unlocked": self._vault._key is not None,
             "depths": {k: d.description for k, d in DEPTHS.items()},
             "syntax_help": SYNTAX_HELP.strip("\n"),
+            "ai_speed": self._note_speed(),
         }
 
     # ------------------------------------------------------------ vault
@@ -350,6 +368,9 @@ class Api:
         job = self._jobs.get(job_id)
         if not job:
             return {"ok": False, "error": "No such job"}
+        if time.time() - getattr(job, "speed_checked", 0) > 30:
+            job.speed_checked = time.time()  # model is loaded mid-run: learn the speed
+            self._note_speed()
         return {"ok": True, "state": job.state, "lines": job.lines[since:],
                 "next": len(job.lines), "run_id": job.run_id,
                 "elapsed": int(time.time() - job.started)}
